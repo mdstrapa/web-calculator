@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, system-ui, sans-serif;
+      background: #f2f5fa;
+      color: #111827;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+    }
+
+    .calculator {
+      width: min(420px, 100%);
+      background: #ffffff;
+      border-radius: 28px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+    }
+
+    .calculator__header {
+      padding: 1.5rem 1.5rem 0.75rem;
+      text-align: center;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .calculator__title {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: 0.02em;
+    }
+
+    .calculator__subtitle {
+      margin: 0.4rem 0 0;
+      color: #6b7280;
+      font-size: 0.95rem;
+    }
+
+    .display {
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+      padding: 1.6rem 1.4rem;
+      text-align: right;
+    }
+
+    .display__value {
+      margin: 0;
+      font-size: clamp(2.2rem, 4vw, 3.4rem);
+      font-weight: 700;
+      word-break: break-all;
+      line-height: 1.05;
+      min-height: 3.2rem;
+    }
+
+    .display__hint {
+      margin: 0.55rem 0 0;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+
+    .keyboard {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.8rem;
+      padding: 1.25rem;
+    }
+
+    .button {
+      border: none;
+      border-radius: 18px;
+      padding: 1.1rem 0.8rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      box-shadow: 0 10px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .button:hover,
+    .button:focus-visible {
+      transform: translateY(-1px);
+      outline: none;
+      box-shadow: 0 14px 22px rgba(15, 23, 42, 0.15);
+    }
+
+    .button--digit {
+      background: #f9fafb;
+      color: #111827;
+    }
+
+    .button--operator {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .button--action {
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    .button--wide {
+      grid-column: span 2;
+    }
+
+    .button:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 420px) {
+      body {
+        padding: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <article class="calculator" aria-label="Basic math calculator">
+    <header class="calculator__header">
+      <h1 class="calculator__title">Calculator</h1>
+      <p class="calculator__subtitle">Perform sum, subtraction, multiplication and division</p>
+    </header>
+
+    <section class="display" aria-live="polite">
+      <p id="result" class="display__value">0</p>
+      <p id="feedback" class="display__hint">Enter values and choose an operation</p>
+    </section>
+
+    <section class="keyboard">
+      <button type="button" class="button button--action" data-action="clear">C</button>
+      <button type="button" class="button button--action" data-action="backspace">⌫</button>
+      <button type="button" class="button button--action" data-action="percent">%</button>
+      <button type="button" class="button button--operator" data-op="divide">÷</button>
+
+      <button type="button" class="button button--digit" data-digit="7">7</button>
+      <button type="button" class="button button--digit" data-digit="8">8</button>
+      <button type="button" class="button button--digit" data-digit="9">9</button>
+      <button type="button" class="button button--operator" data-op="multiply">×</button>
+
+      <button type="button" class="button button--digit" data-digit="4">4</button>
+      <button type="button" class="button button--digit" data-digit="5">5</button>
+      <button type="button" class="button button--digit" data-digit="6">6</button>
+      <button type="button" class="button button--operator" data-op="subtract">−</button>
+
+      <button type="button" class="button button--digit" data-digit="1">1</button>
+      <button type="button" class="button button--digit" data-digit="2">2</button>
+      <button type="button" class="button button--digit" data-digit="3">3</button>
+      <button type="button" class="button button--operator" data-op="add">+</button>
+
+      <button type="button" class="button button--digit button--wide" data-digit="0">0</button>
+      <button type="button" class="button button--digit" data-digit=".">.</button>
+      <button type="button" class="button button--operator" data-action="equals">=</button>
+    </section>
+  </article>
+
+  <script>
+    const resultElement = document.getElementById('result');
+    const feedbackElement = document.getElementById('feedback');
+    const buttons = document.querySelectorAll('.button');
+
+    let currentInput = '0';
+    let previousValue = null;
+    let operator = null;
+    let waitingForOperand = false;
+
+    function updateDisplay() {
+      resultElement.textContent = currentInput;
+      feedbackElement.textContent = operator
+        ? `Ready to ${operatorLabel(operator)} with ${previousValue}`
+        : 'Enter values and choose an operation';
+    }
+
+    function operatorLabel(op) {
+      switch (op) {
+        case 'add': return 'add';
+        case 'subtract': return 'subtract';
+        case 'multiply': return 'multiply';
+        case 'divide': return 'divide';
+        default: return 'calculate';
+      }
+    }
+
+    function inputDigit(digit) {
+      if (waitingForOperand) {
+        currentInput = digit === '.' ? '0.' : digit;
+        waitingForOperand = false;
+      } else {
+        if (digit === '.' && currentInput.includes('.')) return;
+        currentInput = currentInput === '0' && digit !== '.' ? digit : currentInput + digit;
+      }
+      updateDisplay();
+    }
+
+    function clearAll() {
+      currentInput = '0';
+      previousValue = null;
+      operator = null;
+      waitingForOperand = false;
+      updateDisplay();
+    }
+
+    function backspace() {
+      if (waitingForOperand) return;
+      currentInput = currentInput.length > 1 ? currentInput.slice(0, -1) : '0';
+      updateDisplay();
+    }
+
+    function setOperator(nextOperator) {
+      const inputValue = parseFloat(currentInput);
+      if (operator && waitingForOperand) {
+        operator = nextOperator;
+        updateDisplay();
+        return;
+      }
+
+      if (previousValue === null && !isNaN(inputValue)) {
+        previousValue = inputValue;
+      } else if (operator) {
+        const result = calculate(previousValue, inputValue, operator);
+        currentInput = `${result}`;
+        previousValue = result;
+      }
+
+      operator = nextOperator;
+      waitingForOperand = true;
+      updateDisplay();
+    }
+
+    function calculate(first, second, op) {
+      if (op === 'add') return first + second;
+      if (op === 'subtract') return first - second;
+      if (op === 'multiply') return first * second;
+      if (op === 'divide') return second === 0 ? 'Error' : first / second;
+      return second;
+    }
+
+    function handleEquals() {
+      const inputValue = parseFloat(currentInput);
+      if (operator === null || previousValue === null || waitingForOperand) return;
+      const result = calculate(previousValue, inputValue, operator);
+      currentInput = result === 'Error' ? 'Error' : String(roundResult(result));
+      previousValue = null;
+      operator = null;
+      waitingForOperand = false;
+      updateDisplay();
+    }
+
+    function roundResult(value) {
+      return Math.round((value + Number.EPSILON) * 100000000) / 100000000;
+    }
+
+    function handlePercent() {
+      const value = parseFloat(currentInput);
+      if (isNaN(value)) return;
+      currentInput = String(roundResult(value / 100));
+      updateDisplay();
+    }
+
+    buttons.forEach(button => {
+      button.addEventListener('click', () => {
+        const digit = button.dataset.digit;
+        const op = button.dataset.op;
+        const action = button.dataset.action;
+
+        if (digit !== undefined) {
+          inputDigit(digit);
+        } else if (op) {
+          setOperator(op);
+        } else if (action) {
+          if (action === 'clear') clearAll();
+          if (action === 'backspace') backspace();
+          if (action === 'equals') handleEquals();
+          if (action === 'percent') handlePercent();
+        }
+      });
+    });
+
+    document.addEventListener('keydown', event => {
+      if (/^[0-9]$/.test(event.key)) {
+        inputDigit(event.key);
+        return;
+      }
+
+      if (event.key === '.') {
+        inputDigit('.');
+        return;
+      }
+
+      if (event.key === '+' || event.key === '-' || event.key === '*' || event.key === '/') {
+        event.preventDefault();
+        const map = {
+          '+': 'add',
+          '-': 'subtract',
+          '*': 'multiply',
+          '/': 'divide'
+        };
+        setOperator(map[event.key]);
+        return;
+      }
+
+      if (event.key === 'Enter' || event.key === '=') {
+        event.preventDefault();
+        handleEquals();
+        return;
+      }
+
+      if (event.key === 'Backspace') {
+        backspace();
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        clearAll();
+      }
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>
